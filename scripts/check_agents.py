@@ -9,7 +9,10 @@ REQUIRED = ("name", "description", "model")
 
 def check(path):
     problems = []
-    lines = path.read_text(encoding="utf-8").splitlines()
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (UnicodeDecodeError, OSError) as e:
+        return [f"cannot read file: {e}"]
     if not lines or lines[0].strip() != "---":
         return ["file does not start with '---'"]
     end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
@@ -19,7 +22,10 @@ def check(path):
     for line in lines[1:end]:
         if ":" in line and not line.startswith((" ", "\t", "#")):
             key, _, value = line.partition(":")
-            fields[key.strip()] = value.strip()
+            value = value.strip()
+            if len(value) >= 2 and value[0] in "\"'" and value[-1] == value[0]:
+                value = value[1:-1]
+            fields[key.strip()] = value
     for key in REQUIRED:
         if not fields.get(key):
             problems.append(f"missing or empty field '{key}'")
